@@ -8,14 +8,28 @@ Input: personalized (qa done) and review  Output: approved | review | dropped
 from __future__ import annotations
 
 from .. import statuses as S
+from ..render import render_step, sequence
+from .signals import PRIORITY_SQL, priority, why
 
-REVIEW_HEADER = ["Lead ID", "Decision", "Segment", "Business", "Fit", "Fit Reason", "Email", "Subject",
-                 "First Line", "QA", "Website"]
+REVIEW_HEADER = ["Lead ID", "Decision", "Business", "Priority", "Why This One", "Fit Reason", "Email", "Email Text",
+                 "QA", "Website", "Segment", "Fit"]
+
+
+def next_email(lead: dict, cfg: dict) -> str:
+    """The exact email this lead gets next, so approving means approving real words."""
+    try:
+        done = int(lead.get("emails_sent") or 0)
+        step = next(s for s in sequence(cfg, lead.get("segment") or "agency", lead) if s["step"] == done + 1)
+        subject, body = render_step(lead, cfg, step["template"])
+    except StopIteration:
+        return "(no more emails in the sequence)"
+    return (f"Subject: {subject}\n\n" if subject else f"(follow-up {done})\n\n") + body
 
 
 def apply_sheet_decisions(ctx) -> dict:
     counts = {"approved_by_you": 0, "dropped_by_you": 0}
     sheets = ctx.client("sheets")
+    by = "sheet_send" if ctx.block_cfg("send").get("provider") == "gmail_approved" else "sheet"
     for row in sheets.read("review"):
         decision = (row.get("Decision") or "").strip().lower()
         lead_id = (row.get("Lead ID") or "").strip()
@@ -25,7 +39,7 @@ def apply_sheet_decisions(ctx) -> dict:
         if not lead or lead["status"] != S.REVIEW:
             continue
         if decision in ("approve", "approved", "yes"):
-            ctx.move(lead, "approve", "approved", S.APPROVED, changes={"approved": True, "approved_by": "sheet"})
+            ctx.move(lead, "approve", "approved", S.APPROVED, changes={"approved": True, "approved_by": by})
             counts["approved_by_you"] += 1
         else:
             ctx.move(lead, "approve", "dropped", S.DROPPED, changes={"fit_reason": "dropped in Review tab"})
@@ -47,9 +61,9 @@ def run(ctx, cfg: dict) -> dict:
             counts["to_review"] += 1
 
     if not ctx.dry_run:
-        pending = ctx.repo.leads([S.REVIEW], limit=500, order="fit_score desc nulls last")
-        rows = [[str(l["id"]), "", l.get("segment"), l.get("business_name"), l.get("fit_score"), l.get("fit_reason"),
-                 l.get("email"), l.get("subject"), l.get("first_line"), l.get("qa_result"), l.get("website")]
+        pending = ctx.repo.leads([S.REVIEW], limit=500, order=PRIORITY_SQL)
+        rows = [[str(l["id"]), "", l.get("business_name"), priority(l), why(l), l.get("fit_reason"), l.get("email"),
+                 next_email(l, ctx.cfg), l.get("qa_result"), l.get("website"), l.get("segment"), l.get("fit_score")]
                 for l in pending]
         ctx.client("sheets").write_table("review", REVIEW_HEADER, rows)
     return counts

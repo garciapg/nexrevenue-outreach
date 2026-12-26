@@ -2,6 +2,8 @@
 
   run <job|block> [more blocks] [--dry-run]   run a job from pipeline.yaml (intake, write, draft, watch,
                                               report) or named blocks, e.g. `run qualify personalize`
+  today                                       what needs you now: replies, drafts, best leads to review
+  context [key]                               private offers, terms and decisions (never in a GitHub run)
   status                                      leads by segment and status, last runs, errors
   lead <id or email>                          full history of one lead
   migrate                                     create/upgrade the database schema
@@ -59,6 +61,41 @@ def cmd_status() -> None:
         print("\nLeads with errors")
         for r in errs:
             print(f"  {r['business_name']}: {r['error']}")
+
+
+def cmd_today() -> None:
+    """Shows company names, so run it on your computer or in a private chat, never as a GitHub job (public logs)."""
+    from .blocks.approve import next_email
+    from .blocks.report import health, old_drafts
+    from .blocks.signals import PRIORITY_SQL, priority, why
+    cfg, repo = load_config(), _repo()
+    n = {r["status"]: r["n"] for r in repo.query("select status, count(*) n from outreach.leads group by 1")}
+    warm = repo.leads(["replied"], limit=20, order="replied_at desc", where="replied_at > now() - interval '14 days' "
+                      "and reply_category in ('interested','question','referral')")
+    print(f"1. Warm replies to answer: {len(warm)}")
+    for l in warm:
+        print(f"   {l['business_name']} ({l['reply_category']}): {(l.get('reply_text') or '')[:120]}")
+    print(f"2. Gmail drafts to send: {n.get('drafted', 0)} ({old_drafts(repo)} older than 7 days)")
+    print(f"3. Leads to approve or drop in Review: {n.get('review', 0)}. The best 10:")
+    best = repo.leads(["review"], limit=10, order=PRIORITY_SQL)
+    for l in best:
+        print(f"   {priority(l):>3}  {l['business_name']}  [{why(l) or l.get('fit_reason') or 'no signals found'}]")
+    if best:
+        print("\nFirst one would get:\n" + "\n".join("   " + x for x in next_email(best[0], cfg).splitlines()))
+    issues = health(repo, cfg)
+    print("\nSystem: " + ("OK" if not issues else "; ".join(msg for _, msg in issues)))
+
+
+def cmd_context(key: str | None) -> None:
+    """Internal numbers: for your computer or a private chat only. GitHub logs of this repo are public."""
+    import os
+    if os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("context is private and GitHub logs are public: not printed")
+    rows = _repo().query("select * from outreach.context where %s::text is null or key = %s order by key", (key, key))
+    if not rows:
+        sys.exit("Nothing saved under that key")
+    for r in rows:
+        print(r["body"] if key else f"{r['key']:<20} {r['title']}  (updated {r['updated_at']:%Y-%m-%d})")
 
 
 def cmd_lead(key: str) -> None:
@@ -156,6 +193,10 @@ def main() -> None:
     cmd, rest = args[0], args[1:]
     if cmd == "run":
         cmd_run(rest)
+    elif cmd == "today":
+        cmd_today()
+    elif cmd == "context":
+        cmd_context(rest[0] if rest else None)
     elif cmd == "status":
         cmd_status()
     elif cmd == "lead":

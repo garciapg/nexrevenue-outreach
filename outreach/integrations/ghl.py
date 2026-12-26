@@ -27,6 +27,12 @@ CUSTOM_FIELDS = {
 }
 
 
+class GHLError(RuntimeError):
+    def __init__(self, message: str, body: dict):
+        super().__init__(message)
+        self.body = body
+
+
 class GHL:
     def __init__(self, token: str, location_id: str, field_ids: dict[str, str] | None = None):
         self.location_id = location_id
@@ -46,7 +52,11 @@ class GHL:
     def _call(self, method: str, path: str, **kw: Any) -> dict:
         res = self.session.request(method, BASE + path, timeout=30, **kw)
         if res.status_code >= 400:
-            raise RuntimeError(f"GHL {method} {path} -> {res.status_code}: {res.text[:300]}")
+            try:
+                body = res.json()
+            except ValueError:
+                body = {}
+            raise GHLError(f"GHL {method} {path} -> {res.status_code}: {res.text[:300]}", body if isinstance(body, dict) else {})
         return res.json() if res.text else {}
 
     # contacts ---------------------------------------------------------------
@@ -88,9 +98,17 @@ class GHL:
 
     # opportunities ------------------------------------------------------------
     def create_opportunity(self, contact_id: str, name: str, pipeline_id: str, stage_id: str) -> str:
-        out = self._call("POST", "/opportunities/", json={
-            "locationId": self.location_id, "pipelineId": pipeline_id, "pipelineStageId": stage_id,
-            "contactId": contact_id, "name": name, "status": "open"})
+        """Creates the opportunity, or returns the one the contact already has. GHL allows one per contact, and
+        two people at one agency share a GHL contact when they share a phone number."""
+        try:
+            out = self._call("POST", "/opportunities/", json={
+                "locationId": self.location_id, "pipelineId": pipeline_id, "pipelineStageId": stage_id,
+                "contactId": contact_id, "name": name, "status": "open"})
+        except GHLError as e:
+            existing = (e.body.get("meta") or {}).get("existingId")
+            if e.body.get("code") == "OPPORTUNITY_NO_DUPLICATE" and existing:
+                return existing
+            raise
         return (out.get("opportunity") or {}).get("id") or out.get("id")
 
     def move_opportunity(self, opportunity_id: str, stage_id: str, status: str = "open") -> None:

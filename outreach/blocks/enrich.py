@@ -1,7 +1,8 @@
 """Block 4: Enrich. Picks the best contact email for each qualified lead.
 
 Providers: site_emails (free: emails found on their own website + any email given at intake).
-Phase 3 adds scout, apollo, prospeo as `fallback` options without changing anything else.
+Fallback `guess` (needs a mailbox checker key, see verify): when the site shows no email but we know the owner's
+name, try the usual formats at their own domain and keep one only if the checker confirms that exact mailbox.
 Input: qualified  Output: enriched | no_contact
 """
 from __future__ import annotations
@@ -10,6 +11,9 @@ import re
 
 from .. import statuses as S
 from ..log import lead_line
+from ..render import first_name
+from .verify import PROVIDERS as MAILBOX_CHECKS
+from .verify import CheckerError, mailbox_checker
 
 GENERIC = ("info", "contact", "admin", "office", "support", "sales", "hello", "help", "team", "service",
            "customerservice", "inquiries", "enquiries", "marketing", "noreply", "no-reply", "mail", "billing")
@@ -113,13 +117,55 @@ def bio_emails(web, socials: dict) -> list[str]:
     return found
 
 
+def formats(lead: dict) -> list[str]:
+    """Usual small-agency addresses for a full name at the company's own domain, most common first."""
+    first, words = first_name(lead).lower(), re.findall(r"[a-z]+", (lead.get("contact_name") or "").lower())
+    domain = (lead.get("domain") or "").lower()
+    if not first or len(words) < 2 or len(words[-1]) < 2 or words[-1] == first or not domain or domain in SHARED_HOSTS:
+        return []
+    last = words[-1]
+    return [f"{first}@{domain}", f"{first[0]}{last}@{domain}", f"{first}.{last}@{domain}"]
+
+
+# Listing pages and site builders: the domain is not the agency's, so an address there would reach someone else.
+SHARED_HOSTS = {"facebook.com", "instagram.com", "linkedin.com", "linktr.ee", "wixsite.com", "weebly.com",
+                "sites.google.com", "google.com", "yelp.com", "business.site", "godaddysites.com", "squarespace.com"}
+
+
+def guess_email(ctx, lead: dict) -> str | None:
+    """A guessed address that a real mailbox check confirmed, or None. Catch-all domains accept anything, so a
+    guess there proves nothing and is not used."""
+    checker = mailbox_checker(ctx.block_cfg("verify").get("provider", "auto"))
+    if not checker or ctx.dry_run:
+        return None
+    if ctx.repo.is_suppressed(domain=lead.get("domain")):
+        return None
+    for email in formats(lead):
+        if ctx.repo.is_suppressed(email=email) or ctx.repo.find_duplicate(None, email, None):
+            continue
+        try:
+            result = MAILBOX_CHECKS[checker](ctx, {**lead, "email": email})
+        except CheckerError:
+            return None
+        if result == "valid":
+            return email
+        if result == "catch_all":
+            return None
+    return None
+
+
 PROVIDERS = {"site_emails": best_email}   # add scout / apollo / prospeo here (each returns (email, source))
 
 
 def run(ctx, cfg: dict) -> dict:
     counts = {"enriched": 0, "no_contact": 0}
     chain = [cfg.get("provider", "site_emails")] + list(cfg.get("fallback", []) or [])
-    for lead in ctx.repo.leads([S.QUALIFIED], limit=int(cfg.get("batch", 60))):
+    batch = ctx.repo.leads([S.QUALIFIED], limit=int(cfg.get("batch", 60)))
+    if "guess" in chain and mailbox_checker(ctx.block_cfg("verify").get("provider", "auto")):
+        # Agencies parked earlier without an email get one try, now that a checker can confirm a guess.
+        batch += [l for l in ctx.repo.leads([S.NO_CONTACT], limit=20, where="contact_name is not null and "
+                                            "coalesce(data->>'guess_tried', '') = ''") if formats(l)]
+    for lead in batch:
         socials = (lead.get("data") or {}).get("socials") or {}
         if cfg.get("social_bio", True) and socials and not candidates(lead):
             try:
@@ -136,8 +182,16 @@ def run(ctx, cfg: dict) -> dict:
                     break
         if email and ctx.repo.is_suppressed(email=email):
             email = None
+        check, tried = None, False
+        if not email and "guess" in chain and not candidates(lead):   # never guess around an address that opted out
+            tried = bool(formats(lead)) and mailbox_checker(ctx.block_cfg("verify").get("provider", "auto")) is not None
+            email = guess_email(ctx, lead)
+            if email:
+                src, check = "guess", "valid"
+                counts["guessed"] = counts.get("guessed", 0) + 1
         if not email:
             ctx.move(lead, "enrich", "no_email_found", S.NO_CONTACT, provider="site_emails",
+                     changes={"data": {**(lead.get("data") or {}), "guess_tried": True}} if tried else None,
                      detail={"phone": lead.get("phone")})
             counts["no_contact"] += 1
             continue
@@ -148,6 +202,7 @@ def run(ctx, cfg: dict) -> dict:
             data["contacts_added"] = True
         ctx.move(lead, "enrich", "email_found", S.ENRICHED, provider="site_emails",
                  changes={"email": email, "email_type": email_type(email), "email_source": src, "data": data,
+                          **({"email_check": check} if check else {}),
                           **ctx.ok(lead)},
                  detail={"email": email, "source": src, "more_contacts": extra})
         counts["enriched"] += 1

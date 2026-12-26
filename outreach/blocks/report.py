@@ -23,7 +23,7 @@ LEADS_HEADER = ["Lead ID", "Segment", "Status", "Business", "Contact", "Email", 
 RUNS_HEADER = ["Started (local)", "Job", "OK", "Seconds", "Main numbers", "First error"]
 KEY_NUMBERS = {"maps": ["searches", "imported"], "research": ["researched"], "owner": ["owner_found"],
                "qualify": ["qualified", "dropped"], "enrich": ["enriched"], "personalize": ["personalized"],
-               "approve": ["auto_approved", "to_review", "approved_by_you"], "send": ["drafted"],
+               "approve": ["auto_approved", "to_review", "approved_by_you"], "send": ["drafted", "sent", "gate_blocked"],
                "sent_detect": ["sent"], "replies": ["replies", "bounces", "warm"]}
 JOBS_TO_WATCH = ["leadgen", "watch", "intake", "write", "draft", "report"]
 
@@ -103,6 +103,7 @@ def metrics(repo, cfg: dict | None = None) -> list[list]:
 
     rows += [["", ""], ["WAITING ON YOU", ""],
              ["  Gmail drafts to send", _one(repo, "select count(*) n from outreach.leads where status = 'drafted'")],
+             ["  ... older than 7 days (follow-ups stay stuck until you send or delete them)", old_drafts(repo)],
              ["  Review tab: approve or drop", _one(repo, "select count(*) n from outreach.leads where status = 'review'")],
              ["  Warm replies (last 3 days)", _one(repo, "select count(*) n from outreach.leads where status = 'replied' "
                                                     "and reply_category in ('interested','question','referral') "
@@ -164,6 +165,11 @@ def metrics(repo, cfg: dict | None = None) -> list[list]:
                        "order by started_at desc limit 1", (job,))
         rows.append([f"  {job}", f"{_local(r[0]['started_at'], tz)}  {'ok' if r[0]['ok'] else 'errors'}" if r else "never"])
     return rows
+
+
+def old_drafts(repo) -> int:
+    return _one(repo, "select count(*) n from outreach.leads l where status = 'drafted' and (select max(e.at) from "
+                      "outreach.events e where e.lead_id = l.id and e.type = 'draft_created') < now() - interval '7 days'")
 
 
 def email_performance(repo, days: int = 30) -> list[dict]:

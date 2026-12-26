@@ -36,6 +36,7 @@ def env(monkeypatch):
     monkeypatch.setenv("BUSINESS_ADDRESS", "123 Test St, Orlando, FL 32801")
     monkeypatch.setenv("GHL_TOKEN", "test")
     cfg = load_config()
+    cfg["segments"]["agency"]["offer"] = "calls"      # these tests follow the calls copy; live offer: test_sellbird_upgrades
     cfg["ghl"] = dict(cfg["ghl"], pipeline_id="p1", stages={"qualified": "s_q", "contacted": "s_c", "engaged": "s_e",
                                                             "lost": "s_l"})
     sheets = FakeSheets()

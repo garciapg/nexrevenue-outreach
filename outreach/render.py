@@ -56,6 +56,11 @@ def first_name(lead: dict) -> str:
     company_words = set(re.findall(r"[a-z]+", (lead.get("business_name") or "").lower()))
     if not name.isalpha() or len(name) < 2 or low in NOT_NAMES or low in company_words:
         return ""
+    # A personal address that shows neither the first nor the last name may belong to someone else (bob@ when the
+    # owner is Maria). No name beats the wrong name.
+    local = (lead.get("email") or "").split("@")[0].lower()
+    if lead.get("email_type") == "person" and local and low not in local and tokens[-1].lower() not in local:
+        return ""
     return name.title()
 
 
@@ -141,5 +146,26 @@ def render_email(lead: dict, cfg: dict, template: str, step: int | None = None) 
     return subject, plain, html
 
 
-def sequence(cfg: dict, segment: str) -> list[dict]:
-    return ((cfg.get("segments") or {}).get(segment) or {}).get("sequence", [])
+def body_only(lead: dict, cfg: dict, template: str) -> str:
+    """The message without signature and footer."""
+    return _parts(lead, cfg, template)[1]
+
+
+def offer_for(lead: dict, cfg: dict) -> str | None:
+    """The offer this lead gets. Fixed at the first email, so switching `offer` never changes a thread halfway."""
+    seg = (cfg.get("segments") or {}).get(lead.get("segment") or "agency") or {}
+    fixed = (lead.get("data") or {}).get("offer")
+    if fixed or int(lead.get("step") or 0) > 0:
+        return fixed
+    return seg.get("offer")
+
+
+def sequence(cfg: dict, segment: str, lead: dict | None = None) -> list[dict]:
+    """The email steps for a segment: its named offer when one is set, otherwise the default `sequence`."""
+    seg = (cfg.get("segments") or {}).get(segment) or {}
+    offer = offer_for({**lead, "segment": segment}, cfg) if lead is not None else seg.get("offer")
+    if offer and offer != "calls":
+        if offer not in (seg.get("offers") or {}):
+            raise ValueError(f"offer '{offer}' is not defined for segment '{segment}' in pipeline.yaml")
+        return seg["offers"][offer]
+    return seg.get("sequence", [])

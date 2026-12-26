@@ -274,7 +274,8 @@ def run(ctx, cfg: dict) -> dict:
     for lead in leads:
         try:
             owner = None
-            for rung in ladder:
+            # An extra contact is a different person from the owner: never put the owner's name on their address.
+            for rung in ladder if not (lead.get("data") or {}).get("contact") else []:
                 if rung in PROVIDERS:
                     owner = PROVIDERS[rung](ctx, lead, cfg, cache)
                     if owner:

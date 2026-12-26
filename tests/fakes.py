@@ -61,7 +61,7 @@ def _decode(raw):
 
 class FakeGmail:
     def __init__(self, me="pablo@nexrevenue.com"):
-        self.me = me
+        self.me = self.from_email = me
         self.drafts = {}      # draft_id -> message dict
         self.messages = {}    # id -> message dict (sent + inbox)
         self.sent_direct = []
@@ -105,8 +105,14 @@ class FakeGmail:
         return msg
 
     def send(self, to, subject, body, thread_id=None, in_reply_to=None, html=None):
+        from outreach.integrations.gmail import build_raw
         self.sent_direct.append({"to": to, "subject": subject, "body": body})
-        return {"message_id": f"m{next(_ids)}", "thread_id": thread_id or f"t{next(_ids)}"}
+        msg = self._msg(build_raw(self.from_email, "Pablo", to, subject, body, in_reply_to, html), thread_id, ["SENT"])
+        self.messages[msg["id"]] = msg
+        return {"message_id": msg["id"], "thread_id": msg["threadId"]}
+
+    def thread(self, thread_id):
+        return {"messages": [m for m in self.messages.values() if m["threadId"] == thread_id]}
 
     def inbound(self, from_addr, subject, body, thread_id):
         from outreach.integrations.gmail import build_raw

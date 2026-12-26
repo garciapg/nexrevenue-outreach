@@ -57,6 +57,14 @@ The system only asks for "compose" (drafts and sending) and "read" (to see sent 
 Secret **BUSINESS_ADDRESS**, e.g. `NEX REVENUE LLC, 123 Main St, Orlando, FL 32801`. Without it, QA blocks every
 email on purpose.
 
+## Mailbox checker (recommended, free)
+
+The free domain check only proves a company receives mail, not that the mailbox exists. A checker fixes that and
+turns on the owner email finder.
+
+1. Create an account at reoon.com (Email Verifier, 600 free checks a month) and copy the API key.
+2. Save it as secret **REOON_KEY**. Nothing else to change: `verify.provider: auto` picks it up on the next run.
+
 ## 7. First run (safe)
 
 1. GitHub > **Actions > outreach > Run workflow**: job `intake`, dry run ticked. Check the log.

@@ -37,7 +37,7 @@ def rule_issues(lead: dict, ctx) -> list[str]:
             issues.append(f"banned phrase in {field}")
         if lead.get(field) and BAD_FE.search(lead[field]):
             issues.append(f"write FEX, not fe, in {field}")
-    steps = sequence(ctx.cfg, lead.get("segment") or "agency")
+    steps = sequence(ctx.cfg, lead.get("segment") or "agency", lead)
     if not steps:
         issues.append("no sequence for segment")
         return issues

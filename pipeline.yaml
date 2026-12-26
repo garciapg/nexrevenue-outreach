@@ -9,6 +9,9 @@ owner:
   email: pablo@nexrevenue.com            # Gmail account that holds drafts and sends
   funnel_url: seniorcoverageamerica.com      # plain text in emails (no hyperlink)
   booking_link: "https://link.blackumbrella.app/widget/bookings/fex-agent-roadmap-call"   # GHL calendar link, used in reply drafts
+  approved_claims:                       # the only promises an email may make, word for word (docs/OFFER.md)
+    - "It's guaranteed to generate 90 issued FEX policies in 90 days, or you don't pay our fee."
+    - "exact guarantee terms"
   address_env: BUSINESS_ADDRESS          # footer address comes from this env var / secret
 
 dry_run: false                           # true = run everything, write nothing, email nothing
@@ -30,6 +33,13 @@ segments:
       {step: 2, template: agency/v3/email2.md, day: 3},
       {step: 3, template: agency/v3/email3.md, day: 5}
     ]
+    offer: system                        # system = install their own AI acquisition system | calls = sell FEX calls (sequence above)
+    offers:                              # a lead keeps the offer it started with, even if you switch
+      system: [
+        {step: 1, template: agency/system/email1.md, day: 0},
+        {step: 2, template: agency/system/email2.md, day: 3},
+        {step: 3, template: agency/system/email3.md, day: 5}
+      ]
   buyer:
     label: Platforms buying FE calls, leads or live transfers (RTB first)
     sequence: [
@@ -122,13 +132,19 @@ blocks:
     batch: 100
     per_call: 8                          # leads per model call (saves your Pro limits)
     keep_score: 60
+  signals:                               # free: reasons to buy, read from the saved website text. Sets who goes first
+    provider: rules
+    batch: 300
   enrich:
     provider: site_emails                # site_emails (free) | (phase 3: scout, apollo, prospeo)
+    fallback: [guess]                    # no email on the site: try the owner's name at their domain, keep it only if
+                                         # a mailbox checker confirms it (does nothing without REOON_KEY or MILLIONVERIFIER_KEY)
     batch: 100
     max_contacts: 3                      # emails per company (each gets its own email); 1 = one contact only
     social_bio: true                     # no email on the site? look at public Instagram / TikTok bios
   verify:
-    provider: mx_only                    # mx_only (free) | email_sleuth (needs port 25) | millionverifier
+    provider: auto                       # auto = reoon or millionverifier when its key is set, else mx_only
+                                         # mx_only | reoon (600 free a month) | millionverifier
     batch: 100
   personalize:
     provider: template_only              # v2 emails have no personalized opener (claude = AI first line, v1)
@@ -142,12 +158,16 @@ blocks:
     auto_approve_score: 80               # leads at or above this skip the Review tab
     require_review_first_days: 0
   send:
-    provider: gmail_drafts               # gmail_drafts | gmail_auto | (phase 3: instantly)
+    provider: gmail_drafts               # gmail_drafts   = you press Send on every email
+                                         # gmail_approved = what you approve in Review sends itself, with its follow-ups
+                                         # gmail_auto     = everything approved sends itself
     daily_cap: 20
-    contact_gap_days: 2
+    ramp: [8, 12, 16]                    # automatic sending only: daily cap in week 1, 2, 3, then daily_cap
+    max_bounce_pct: 5                    # automatic sending stops above this (14 days, at least 3 bounces)
+    contact_gap_days: 2                  # wait this long between emails to different people at one company
     track_opens: true                    # 1x1 image in each email; opens show on the Dashboard per template
-    open_pixel_url: https://hllisfcldjnbjmidpfdf.supabase.co/functions/v1/nr-open                  # wait this long between emails to different people at one company
-    business_hours: [9, 17]
+    open_pixel_url: https://hllisfcldjnbjmidpfdf.supabase.co/functions/v1/nr-open
+    business_hours: [9, 17]              # automatic sending only, on the recipient's own clock (from their state)
   sent_detect:
     provider: gmail
   replies:
@@ -179,13 +199,13 @@ blocks:
     max_rows: 1000
 
 jobs:                                    # what each scheduled run executes, in order
-  leadgen: [maps, research, owner, qualify, enrich, verify]   # nightly: new leads from Google Maps
-  intake:  [source, research, owner, qualify, enrich, verify]
-  write:   [personalize, qa, approve]
+  leadgen: [maps, research, owner, qualify, signals, enrich, verify]   # nightly: new leads from Google Maps
+  intake:  [source, research, owner, qualify, signals, enrich, verify]
+  write:   [signals, personalize, qa, approve]
   draft:   [send]
   # GitHub runs scheduled jobs late or skips them on busy days. So every inbox check also moves leads
   # forward and makes drafts: whichever run fires first does the morning work (cap and approvals still apply).
-  watch:   [sent_detect, replies, source, research, owner, qualify, enrich, verify, personalize, qa, approve, send, crm, report]
+  watch:   [sent_detect, replies, source, research, owner, qualify, signals, enrich, verify, personalize, qa, approve, send, crm, report]
   report:  [crm, report]
   redraft: [redraft, send]         # rebuild waiting step-1 drafts after a template change
   calls:   [source, research, owner, call_list]   # cold call list: python -m outreach run calls

@@ -15,6 +15,7 @@ BLOCKS = {
     "source": "outreach.blocks.source",
     "research": "outreach.blocks.research",
     "qualify": "outreach.blocks.qualify",
+    "signals": "outreach.blocks.signals",
     "enrich": "outreach.blocks.enrich",
     "verify": "outreach.blocks.verify",
     "personalize": "outreach.blocks.personalize",
