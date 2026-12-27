@@ -3,9 +3,7 @@ subject: 90 fex policies in 90 days
 
 Do you guys own your FEX calls, or buy them from vendors?
 
-We install an AI acquisition system in your agency: ads, funnels and tracking that bring inbound calls and leads only to you.
-
-It's guaranteed to generate 90 issued FEX policies in 90 days, or you don't pay our fee.
+We'll install an AI acquisition system in your agency that's guaranteed to generate 90 FEX policies in the next 90 days and build the foundations to scale your agency to 8 figures, or you don't pay.
 
 We only do FEX. Here's one of our funnels: {{funnel_url}}
 

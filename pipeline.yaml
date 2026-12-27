@@ -7,10 +7,10 @@ owner:
   name: Pablo
   company: NexRevenue
   email: pablo@nexrevenue.com            # Gmail account that holds drafts and sends
-  funnel_url: seniorcoverageamerica.com      # plain text in emails (no hyperlink)
+  funnel_url: insurance.ratesharks.com/call   # plain text in emails (no hyperlink)
   booking_link: "https://link.blackumbrella.app/widget/bookings/fex-agent-roadmap-call"   # GHL calendar link, used in reply drafts
   approved_claims:                       # the only promises an email may make, word for word (docs/OFFER.md)
-    - "It's guaranteed to generate 90 issued FEX policies in 90 days, or you don't pay our fee."
+    - "guaranteed to generate 90 FEX policies in the next 90 days and build the foundations to scale your agency to 8 figures, or you don't pay."
     - "exact guarantee terms"
   address_env: BUSINESS_ADDRESS          # footer address comes from this env var / secret
 

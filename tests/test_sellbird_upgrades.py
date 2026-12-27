@@ -319,7 +319,7 @@ def test_system_copy_follows_the_house_rules():
         subject, body = load_template(str(p.relative_to(ROOT / "templates")))
         assert len(body.split()) <= 75 and body.count("?") <= 2 and "!" not in body
         assert subject is None or (subject == subject.lower() and len(subject) <= 30)
-        assert "$1" not in body and "$3" not in body and "8 figures" not in body and "unlimited" not in body
+        assert "$1" not in body and "$3" not in body and "unlimited" not in body
 
 
 def test_only_the_exact_guarantee_passes(env):
@@ -327,7 +327,7 @@ def test_only_the_exact_guarantee_passes(env):
     lead, claims = {"email": "a@b.com"}, cfg["owner"]["approved_claims"]
     foot = '\nKissimmee, FL 34746\nReply "no"'
     assert gate.issues(lead, "hi", claims[0], foot, 1, claims) == []
-    for other in ("We guarantee 100 policies", "It's guaranteed to generate 90 issued FEX policies in 90 days.", claims[0] + " Guaranteed."):
+    for other in ("We guarantee 100 policies", "It's guaranteed to generate 90 FEX policies in the next 90 days.", claims[0] + " Guaranteed."):
         assert any("banned" in i for i in gate.issues(lead, "hi", other, foot, 1, claims))
 
 
@@ -340,7 +340,7 @@ def test_live_config_drafts_the_system_offer_to_agencies_and_calls_to_buyers(env
     out = run_job("d", cfg, repo, clients=c, only=["send"])
     assert not out["errors"] and out["counts"]["send"]["drafted"] == 3
     body = lambda lid: c["gmail"].drafts[repo.get_lead(lid)["draft_id"]]["_body"]   # noqa: E731
-    assert "90 issued FEX policies in 90 days, or you don't pay our fee" in body(a)
+    assert "scale your agency to 8 figures, or you don't pay." in body(a)
     assert "buying FEX calls or leads" in body(b) and "small test split" in body(old)
     assert repo.get_lead(a)["data"]["offer"] == "system"
 
