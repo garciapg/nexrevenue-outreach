@@ -5,7 +5,7 @@ researches, qualifies, finds and checks emails, writes personalized copy, create
 pablo@nexrevenue.com, follows up, reads replies and mirrors everything into GoHighLevel.
 
 ```
-Sheet Inbox / CSV ─▶ source ─▶ research ─▶ qualify ─▶ enrich ─▶ verify ─▶ personalize ─▶ qa ─▶ approve
+Sheet Inbox / CSV ─▶ source ─▶ research ─▶ qualify ─▶ signals ─▶ enrich ─▶ verify ─▶ personalize ─▶ qa ─▶ approve
                                                                                                 │
          GHL ◀── crm ◀── replies ◀── sent_detect ◀── (you press Send) ◀── send (Gmail drafts) ◀─┘
                                                      report ─▶ Leads + Dashboard tabs + daily email
@@ -28,7 +28,7 @@ that buy FE calls, leads or live transfers, RTB first).
 - Add leads by hand: paste rows in the Sheet **Inbox** tab (any Google Maps export works), drop a CSV in
   `imports/`, or ask Claude Code `/add-leads buyer "pay per call networks buying final expense calls"`.
 - Approve: leads scoring 80+ that pass QA are approved automatically. Others land in the **Review** tab:
-  type `approve` or `drop` in the Decision column.
+  type `approve` or `drop` in the Decision column. Best leads are on top, with why each was picked and the exact email.
 - Send: open Gmail drafts each morning and press Send. The system notices and schedules follow-ups.
 - Watch: replies are sorted, follow-ups stop, warm replies get a drafted answer and an alert email.
   Everything shows in GHL and the **Dashboard** tab.
@@ -38,6 +38,12 @@ that buy FE calls, leads or live transfers, RTB first).
   then run job `redraft` to rebuild drafts that are still waiting.
 - Call: `python -m outreach run calls` (or `/call-list`) builds the **Call List** tab: owner verified,
   phone confirmed, strongest first. Rules and the owner name ladder: docs/CALL_LIST.md.
+
+- What needs me: `python -m outreach today`, or `/today` in Claude Code.
+- Switch the agency offer: `segments.agency.offer` in `pipeline.yaml`, `system` (install their own AI
+  acquisition system) or `calls` (sell calls and leads). Leads already in a sequence keep the offer they started with.
+- Send without opening Gmail: set `blocks.send.provider` to `gmail_approved`. Typing `approve` in Review then sends that
+  email and its follow-ups. How it stays safe: docs/SELLBIRD.md.
 
 ## Change it
 
@@ -50,6 +56,7 @@ on a branch with tests and a CHANGELOG line. See CLAUDE.md for the rules.
 ```
 python -m outreach run intake            # or write, draft, watch, report, calls, or single blocks
 python -m outreach run draft --dry-run   # preview without writing anything
+python -m outreach today
 python -m outreach status
 python -m outreach lead someone@agency.com
 python -m outreach pause | resume

@@ -73,5 +73,6 @@ jobs:
           BUSINESS_ADDRESS: ${{ secrets.BUSINESS_ADDRESS }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           MILLIONVERIFIER_KEY: ${{ secrets.MILLIONVERIFIER_KEY }}
+          REOON_KEY: ${{ secrets.REOON_KEY }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: python -m outreach run ${{ steps.pick.outputs.job }}

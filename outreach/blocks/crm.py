@@ -17,6 +17,16 @@ STAGE_FOR = {S.APPROVED: "qualified", S.REVIEW: "qualified", S.DRAFTED: "qualifi
              S.CLIENT: "won", S.LOST: "lost", S.UNSUBSCRIBED: "lost", S.BOUNCED: "lost"}
 
 
+# When several people at one agency share an opportunity, it shows the furthest any of them got.
+RANK = {"lost": 0, "qualified": 1, "contacted": 2, "engaged": 3, "call_booked": 4, "won": 5}
+
+
+def shared_stage(repo, opportunity_id: str, lead: dict, stage_key: str) -> str:
+    others = repo.query("select status from outreach.leads where ghl_opportunity_id = %s and id <> %s",
+                        (opportunity_id, lead["id"]))
+    return max([stage_key] + [STAGE_FOR[o["status"]] for o in others if o["status"] in STAGE_FOR], key=RANK.get)
+
+
 def fields_for(lead: dict) -> dict:
     return {"nr_segment": lead.get("segment"), "nr_status": lead.get("status"), "nr_fit_score": lead.get("fit_score"),
             "nr_fit_reason": lead.get("fit_reason"), "nr_emails_sent": lead.get("emails_sent"),
@@ -51,12 +61,13 @@ def run(ctx, cfg: dict) -> dict:
             stage_key = STAGE_FOR.get(lead["status"])
             stage_id = stages.get(stage_key) if stage_key else None
             if pipeline and stage_id:
-                status = "won" if stage_key == "won" else ("lost" if stage_key == "lost" else "open")
-                if lead.get("ghl_opportunity_id"):
-                    ghl.move_opportunity(lead["ghl_opportunity_id"], stage_id, status)
-                else:
-                    changes["ghl_opportunity_id"] = ghl.create_opportunity(
-                        contact_id, f"{lead.get('business_name')} ({lead.get('segment')})", pipeline, stage_id)
+                opp = lead.get("ghl_opportunity_id") or ghl.create_opportunity(
+                    contact_id, f"{lead.get('business_name')} ({lead.get('segment')})", pipeline, stage_id)
+                changes["ghl_opportunity_id"] = opp
+                stage_key = shared_stage(ctx.repo, opp, lead, stage_key)
+                status = stage_key if stage_key in ("won", "lost") else "open"
+                if stages.get(stage_key):
+                    ghl.move_opportunity(opp, stages[stage_key], status)
             if lead["status"] == S.REPLIED and lead.get("reply_text"):
                 ghl.add_note(contact_id, f"Reply ({lead.get('reply_category')}):\n{lead['reply_text']}")
             ctx.repo.update_lead(lead["id"], changes)

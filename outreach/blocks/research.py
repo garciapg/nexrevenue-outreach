@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 from .. import statuses as S
+from .signals import page_tags
 from ..integrations.web import find_links, html_to_text, normalize_url
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}")
@@ -60,7 +61,7 @@ def crawl(web, website: str, max_pages: int) -> dict:
             if e not in emails:
                 emails.append(e)
     return {"pages": pages, "text": "\n\n".join(texts)[:15000], "emails": emails, "reachable": True,
-            "phones": extract_phones([h for _, h in queue])}
+            "tags": page_tags([h for _, h in queue]), "phones": extract_phones([h for _, h in queue])}
 
 
 def run(ctx, cfg: dict) -> dict:
@@ -77,7 +78,7 @@ def run(ctx, cfg: dict) -> dict:
             result = crawl(web, site, int(cfg.get("max_pages", 4)))
             signals = dict(lead.get("signals") or {})
             signals.update({"site_emails": result["emails"], "site_reachable": result["reachable"],
-                            "site_phones": result.get("phones", [])})
+                            "site_phones": result.get("phones", []), "page_tags": result.get("tags", {})})
             ctx.move(lead, "research", "researched", S.RESEARCHED, provider="site_crawl",
                      changes={"research_text": result["text"], "research_pages": result["pages"],
                               "signals": signals, **ctx.ok(lead)},

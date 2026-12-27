@@ -33,8 +33,8 @@ def test_templates_use_fex_and_plain_url(env):
         subject, plain, html = render_email(lead(segment=seg), cfg, tpl)
         assert not BAD_FE.search(plain) and "{{" not in plain
         if tpl.endswith(("email1.md", "email2.md")):
-            assert "seniorcoverageamerica.com" in plain
-        assert 'href="https://seniorcoverageamerica' not in html and "<a href=\"seniorcoverage" not in html
+            assert "insurance.ratesharks.com/call" in plain
+        assert 'href="https://insurance.ratesharks' not in html and "<a href=\"insurance.ratesharks" not in html
     assert render_email(lead(segment="buyer", subject=None), cfg, "buyer/email1.md")[0] == "FEX supply for Acme Agency"
 
 

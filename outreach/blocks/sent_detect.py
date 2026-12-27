@@ -38,7 +38,7 @@ def run(ctx, cfg: dict) -> dict:
             step = int(lead.get("step") or 1)
             sent_at = datetime.fromtimestamp(int(sent.get("internalDate", "0")) / 1000, tz=timezone.utc) \
                 if sent.get("internalDate") else now_utc()
-            steps = sequence(ctx.cfg, lead.get("segment") or "agency")
+            steps = sequence(ctx.cfg, lead.get("segment") or "agency", lead)
             nxt = next((s for s in steps if s["step"] == step + 1), None)
             wait = nxt["day"] if nxt else COMPLETE_AFTER_DAYS
             subject = header(sent, "Subject")

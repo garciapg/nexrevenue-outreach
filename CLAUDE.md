@@ -4,11 +4,18 @@ You operate and maintain Pablo's cold outreach system for NexRevenue (final expe
 It finds prospects, qualifies them, writes personalized emails, creates Gmail drafts in
 pablo@nexrevenue.com, follows up, reads replies, and mirrors everything into GoHighLevel (GHL).
 
+## Read first: what we sell
+- `docs/OFFER.md` is the public version. The full offer with costs and terms is in the private table
+  `outreach.context` (`python -m outreach context`, then `context offer-system`; without a `.env`, SELECT it through the
+  Supabase connector, project hllisfcldjnbjmidpfdf). Read it before any copy, offer or reply work.
+- **This repo is public.** Never put costs, ad spend, terms, margins, client names or prospect data in it.
+- When Pablo changes the offer or makes a decision, update the private context in the same session.
+
 ## Who we target (two segments)
-- **agency**: independent final expense agencies, IMOs and FMOs with agents (whole US).
+- **agency** (offer `system`): independent final expense agencies, IMOs and FMOs with agents (whole US).
   Not carriers, not captives (Globe Life, American Income, Liberty National, New York Life, State Farm,
   Farm Bureau, Primerica).
-- **buyer**: platforms that buy FE calls, leads or live transfers: pay-per-call networks, call centers,
+- **buyer** (offer `calls`): platforms that buy FE calls, leads or live transfers: pay-per-call networks, call centers,
   lead marketplaces, ping post and RTB buyers. RTB buyers first.
 
 ## How the system is built (read before changing anything)
@@ -16,6 +23,11 @@ pablo@nexrevenue.com, follows up, reads replies, and mirrors everything into GoH
 - Blocks live in `outreach/blocks/`. **Blocks never call each other.** Each reads leads in its input status
   and moves them forward through `ctx.move(...)`, which also writes an event. The status contract is
   `outreach/statuses.py`.
+- `outreach/gate.py` checks every finished email right before delivery; `outreach/pace.py` holds the rules for
+  automatic sending. Don't add a way around either.
+- Signals (`outreach/blocks/signals.py`) rank leads and explain them. They never approve a lead or go in an email.
+  After changing a rule, raise `VERSION` and check the results against real website text: lookalikes are common.
+- Sellbird is AGPL and this repo is public: use its docs for ideas, never copy its code, prompts or skills.
 - Integrations are thin clients in `outreach/integrations/` (sheets, gmail, ghl, llm, web).
 - Prompts are versioned files in `prompts/` (`name.vN.md`, highest N wins). To change a prompt, add a new
   version file instead of editing the old one, so results stay comparable.
@@ -36,12 +48,14 @@ pablo@nexrevenue.com, follows up, reads replies, and mirrors everything into GoH
 ## Commands
 - `python -m outreach run <job>`: jobs are intake, write, draft, watch, report. `run <block>` runs one block.
 - Add `--dry-run` to see what would happen without writing anything or creating drafts.
+- `python -m outreach today` (what needs Pablo; shows company names, so never in a GitHub run).
 - `python -m outreach status`, `python -m outreach lead <id|email>` (full history of one lead).
-- Slash commands: /status, /run, /add-leads, /review, /source, /change, /pause, /resume.
+- Slash commands: /today, /status, /run, /add-leads, /review, /source, /change, /pause, /resume.
 
 ## Rules
-1. Never send an email automatically unless `blocks.send.provider` is `gmail_auto` (Pablo decides that).
-   The default creates drafts and Pablo sends.
+1. Never send an email automatically unless `blocks.send.provider` is `gmail_approved` (what Pablo approves in
+   Review sends itself) or `gmail_auto` (everything approved does). Pablo decides that. The default creates drafts
+   and Pablo sends. Never approve a lead for him.
 2. Respect `paused: true`, the daily cap, and the suppression list. Anyone who replies, unsubscribes or
    bounces gets no more automated messages.
 3. Every change: on a branch, run `python -m pytest -q`, add one line to `CHANGELOG.md`, open a pull
