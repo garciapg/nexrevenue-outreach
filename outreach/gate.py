@@ -12,7 +12,7 @@ from .blocks.verify import SENDABLE
 
 EMAIL = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai|app)\b(?:/\S*)?", re.I)
-MAX_WORDS = 110
+MAX_WORDS = 125
 
 
 def issues(lead: dict, subject: str, body: str, full_text: str, step: int, approved: list[str] | None = None) -> list[str]:

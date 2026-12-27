@@ -11,12 +11,14 @@ foundations to scale your agency to 8 figures, or you don't pay. Done for you: a
 - **For:** agencies selling final expense, in English or English and Spanish, that want to grow and own their acquisition.
 - **They get:** their own inbound calls and form leads, the source and cost of each one, and full control of the pipeline.
 - **Instead of:** vendor traffic they can't trace, people asking for free state benefits, and a race to the bottom on price.
-- **Why us:** we are publishers, we only do FEX, and we have sold tens of thousands of dollars in leads and calls.
+- **Why us:** we only do FEX, we work in it every day, and we know how hard platforms, middlemen and untraceable traffic are.
 
 ## Second offer: `calls`
 Inbound calls, leads and live transfers from our own funnels. Used for the `buyer` segment.
 
 ## Rules for copy
+- To agencies, don't say we are publishers or that we sell calls: they ask to buy calls instead of the system. If they ask
+  directly, answer honestly and steer back to owning the system.
 - The guarantee appears only in the exact words listed in `pipeline.yaml` under `owner.approved_claims`. `gate.py`
   blocks any other promise.
 - "You don't pay" means what they pay us. Email 2 says the system runs on their ad budget, and any reply that asks gets a

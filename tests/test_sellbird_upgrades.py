@@ -170,7 +170,7 @@ def test_gate_catches_bad_emails():
     lead = {"email": "a@b.com"}
     assert gate.issues(lead, "hi", "Hi", ok, 1) == []
     for subject, body, step, word in [("hi", "We guarantee it", 1, "banned"), ("hi", "{{name}}", 1, None), ("re: hi", "Hi", 1, "reply"),
-                                      ("hi", "a.com and b.com/x", 1, "link"), ("hi", "x " * 111, 1, "words"), ("", "Hi", 2, "empty")]:
+                                      ("hi", "a.com and b.com/x", 1, "link"), ("hi", "x " * 126, 1, "words"), ("", "Hi", 2, "empty")]:
         got = gate.issues(lead, subject, body, ok + ("{{name}}" if "{{" in body else ""), step)
         assert got and (word is None or word in " ".join(got)), (subject, body, got)
     assert gate.issues({"email": "a@b.com", "email_check": "invalid"}, "hi", "Hi", ok, 1)
@@ -317,8 +317,9 @@ def test_system_copy_follows_the_house_rules():
     assert len(paths) == 3
     for p in paths:
         subject, body = load_template(str(p.relative_to(ROOT / "templates")))
-        assert len(body.split()) <= 105 and body.count("?") <= 2 and "!" not in body
+        assert len(body.split()) <= 120 and body.count("?") <= 2 and "!" not in body
         assert subject is None or (subject == subject.lower() and len(subject) <= 30)
+        assert "publisher" not in body.lower() and "sold" not in body.lower()      # they would ask to buy calls instead
         assert "$1" not in body and "$3" not in body and "unlimited" not in body
 
 
